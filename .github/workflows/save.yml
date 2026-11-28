@@ -1,0 +1,33 @@
+name: save
+on:
+  workflow_dispatch:
+    inputs:
+      nonce:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  save:
+    runs-on: cachetest-linux-x64
+    steps:
+      - name: Where the cache and artifacts go
+        uses: actions/github-script@v7
+        with:
+          script: |
+            for (const k of ['ACTIONS_RESULTS_URL', 'ACTIONS_RESULTS_ORL', 'ACTIONS_CACHE_SERVICE_V2']) core.info(`${k}=${process.env[k]}`)
+      - name: Write the value
+        run: |
+          mkdir -p probe
+          echo "saved by ${{ github.repository }} run ${{ github.run_id }} nonce ${{ inputs.nonce }}" > probe/value.txt
+          cat probe/value.txt
+      - uses: actions/cache/save@v4
+        with:
+          path: probe
+          key: probe-${{ inputs.nonce }}
+      - name: Artifacts still work
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-${{ inputs.nonce }}
+          path: probe
+          retention-days: 1

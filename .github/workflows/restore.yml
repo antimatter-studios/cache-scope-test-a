@@ -1,0 +1,35 @@
+name: restore
+on:
+  workflow_dispatch:
+    inputs:
+      nonce:
+        required: true
+        type: string
+      expect:
+        description: hit (this repository's value) or miss
+        required: true
+        type: choice
+        options: [hit, miss]
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: cachetest-linux-x64
+    steps:
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: probe
+          key: probe-${{ inputs.nonce }}
+      - name: Check
+        env:
+          HIT: ${{ steps.cache.outputs.cache-hit }}
+          EXPECT: ${{ inputs.expect }}
+        run: |
+          echo "cache-hit=$HIT expect=$EXPECT"
+          cat probe/value.txt 2>/dev/null || echo "(nothing restored)"
+          if [ "$EXPECT" = hit ]; then
+            grep -q "^saved by $GITHUB_REPOSITORY run " probe/value.txt
+          else
+            [ "$HIT" != true ] && [ ! -e probe/value.txt ]
+          fi
