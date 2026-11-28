@@ -23,6 +23,6 @@ jobs:
       - name: cargo publish still targets crates.io
         run: |
           cargo new -q --lib publish-probe && cd publish-probe
-          printf 'description = "probe"\nlicense = "MIT"\n' >> Cargo.toml
+          sed -i '/^\[package\]/a description = "probe"\nlicense = "MIT"' Cargo.toml
           cargo add -q itoa
           cargo publish --dry-run --allow-dirty 2>&1 | tail -3
