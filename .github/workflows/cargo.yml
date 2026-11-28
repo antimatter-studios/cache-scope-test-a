@@ -1,6 +1,11 @@
 name: cargo
 on:
   workflow_dispatch:
+    inputs:
+      order:
+        type: choice
+        options: [mirror-first, direct-first]
+        default: mirror-first
 permissions:
   contents: read
 jobs:
@@ -14,12 +19,13 @@ jobs:
         run: git clone -q --depth 1 https://github.com/nushell/nushell.git nu && grep -c '^\[\[package\]\]' nu/Cargo.lock
       - name: cargo fetch, mirror and crates.io in turn
         working-directory: nu
+        env:
+          ORDER: ${{ inputs.order }}
         run: |
           fetch() { rm -rf "$RUNNER_TEMP/ch"; s=$(date +%s%N); CARGO_HOME="$RUNNER_TEMP/ch" cargo fetch --locked -q; e=$(date +%s%N); echo "$1 $(( (e - s) / 1000000 )) ms"; }
-          for i in 1 2 3; do
-            fetch mirror
-            mv /home/runner/_work/.cargo /home/runner/_work/.cargo.off; fetch crates.io; mv /home/runner/_work/.cargo.off /home/runner/_work/.cargo
-          done
+          direct() { mv /home/runner/_work/.cargo /home/runner/_work/.cargo.off; fetch crates.io; mv /home/runner/_work/.cargo.off /home/runner/_work/.cargo; }
+          if [ "$ORDER" = direct-first ]; then direct; fi
+          for i in 1 2 3; do fetch mirror; direct; done
       - name: cargo publish still targets crates.io
         run: |
           cargo new -q --lib publish-probe && cd publish-probe
